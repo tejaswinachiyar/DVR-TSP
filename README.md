@@ -1,8 +1,33 @@
-# DVR-TSP
-DVR-TSP (Dynamic Recoverable-Value Traveling Salesman Problem) finds the best order to visit failing storage nodes during emergency data recovery. Each node's data decays exponentially over time and needs recovery time, so a greedy value-per-time heuristic maximizes recovered data, tested on Backblaze drive data.
-# DVR–TSP — Emergency Data Recovery (Full-Stack Research Prototype)
 
-A full-stack implementation and empirical evaluation platform for the **Dynamic Recoverable-Value Traveling Salesman Problem (DVR–TSP)** in distributed storage environments.
+# DVR-TSP
+
+### Dynamic Recoverable-Value Traveling Salesman Problem
+
+**A Computational Optimization Framework for Emergency Data Recovery**
+
+![Research](https://img.shields.io/badge/Project-Research-8A2BE2)
+![Optimization](https://img.shields.io/badge/Domain-Combinatorial_Optimization-blue)
+![Algorithms](https://img.shields.io/badge/Focus-Algorithm_Design-orange)
+![Dataset](https://img.shields.io/badge/Dataset-Backblaze_Drive_Stats-red)
+![Status](https://img.shields.io/badge/Status-Research_Prototype-green)
+
+---
+
+## Abstract
+
+DVR-TSP is a computational research prototype that investigates time-sensitive emergency data recovery in distributed storage environments.
+
+Unlike the conventional Traveling Salesman Problem, which primarily minimizes traversal cost, DVR-TSP focuses on maximizing recoverable data value when storage nodes experience progressive data degradation.
+
+The framework incorporates exponential data decay, traversal costs, recovery duration and value-per-time heuristic optimization. It supports both synthetic storage environments and real-world Backblaze drive telemetry for experimental evaluation.
+
+## Research Motivation
+
+During storage system failures, delays in data recovery can lead to irreversible information loss. Conventional shortest-path optimization does not explicitly account for the declining value of recoverable data over time.
+
+DVR-TSP investigates how recovery sequences can be optimized by jointly considering data value, degradation rates and recovery costs.
+
+---
 
 The system features:
 1. **Synthetic Mode**: Generates reproducible random geometric distributed storage clusters with sparse $k$-NN routing graphs ($k=3$).
@@ -11,6 +36,21 @@ The system features:
 4. **Interactive Illustrated UI**: Single-page HTML/SVG dashboard with live decay animation, telemetry tooltips, multi-day replay, and database-backed algorithm comparisons.
 
 ```
+
+## Research Methodology
+
+```mermaid
+flowchart TD
+    A[Synthetic Storage Data] --> C[Data Preprocessing]
+    B[Backblaze Drive Telemetry] --> C
+    C --> D[Storage Node Modelling]
+    D --> E[Data Decay and Recovery Cost Estimation]
+    E --> F[DVR-TSP Optimization]
+    F --> G[Recovery Sequence Generation]
+    G --> H[Performance Evaluation]
+    H --> I[Results and Visualization]
+```
+
 dvrtsp-app/
 ├── backend/
 │   ├── app/

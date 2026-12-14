@@ -1,4 +1,3 @@
-
 # DVR-TSP
 
 ### Dynamic Recoverable-Value Traveling Salesman Problem
@@ -29,15 +28,17 @@ DVR-TSP investigates how recovery sequences can be optimized by jointly consider
 
 ---
 
+## System Features
+
 The system features:
 1. **Synthetic Mode**: Generates reproducible random geometric distributed storage clusters with sparse $k$-NN routing graphs ($k=3$).
 2. **Real Data Mode (Backblaze Drive Stats)**: Ingests real-world drive telemetry and SMART failure indicators from the public Backblaze Drive Stats dataset, mapping telemetry to bounded recoverable values ($V_0$), decay rates ($k$), and recovery transfer times ($t_{\text{rec}}$).
 3. **Exact Solver & Benchmarking**: Branch-and-bound solver for $N \le 10$ to measure empirical optimality gaps alongside paired **Wilcoxon signed-rank tests**.
 4. **Interactive Illustrated UI**: Single-page HTML/SVG dashboard with live decay animation, telemetry tooltips, multi-day replay, and database-backed algorithm comparisons.
 
-```
-
 ## Research Methodology
+
+The DVR-TSP framework integrates storage node modelling, time-dependent data degradation, heuristic optimization and experimental evaluation.
 
 ```mermaid
 flowchart TD
@@ -51,6 +52,11 @@ flowchart TD
     H --> I[Results and Visualization]
 ```
 
+---
+
+## Repository Structure
+
+```text
 dvrtsp-app/
 ├── backend/
 │   ├── app/
@@ -135,9 +141,16 @@ The adapter in [`app/backblaze.py`](backend/app/backblaze.py) transforms raw dri
 
 ### 1. Recoverable Value ($V_0$)
 Derived from drive capacity under an assumed enterprise storage utilization factor ($u = 0.70$):
-$$\text{EffCapacity} = \text{Capacity}_{\text{bytes}} \times u$$
+
+$$
+\text{EffCapacity} = \text{Capacity}_{\text{bytes}} \times u
+$$
+
 Normalized linearly into the synthetic benchmark range $[38.0, 100.0]$:
-$$V_0 = V_{\min} + (V_{\max} - V_{\min}) \cdot \frac{\text{EffCapacity} - \text{Cap}_{\min}}{\text{Cap}_{\max} - \text{Cap}_{\min}}$$
+
+$$
+V_0 = V_{\min} + (V_{\max} - V_{\min}) \cdot \frac{\text{EffCapacity} - \text{Cap}_{\min}}{\text{Cap}_{\max} - \text{Cap}_{\min}}
+$$
 
 ### 2. SMART Failure Risk Score & Corruption Rate ($k$)
 Decay rate reflects impending drive failure probability using critical SMART indicators identified in literature (Pinheiro et al., 2007; Backblaze annual studies):
@@ -148,46 +161,96 @@ Decay rate reflects impending drive failure probability using critical SMART ind
 - **SMART 198**: Offline Uncorrectable Sector Count ($w_{198} = 0.15$)
 
 The raw risk score incorporates logarithmic dampening on counters and a failure penalty:
-$$R_{\text{raw}} = \sum_{i \in \{5, 187, 188, 197, 198\}} w_i \cdot \ln(1 + \text{SMART}_{i,\text{raw}}) + 5.0 \cdot \mathbb{I}(\text{failure} = 1)$$
+
+$$
+R_{\text{raw}} = \sum_{i \in \{5, 187, 188, 197, 198\}} w_i \cdot \ln(1 + \text{SMART}_{i,\text{raw}}) + 5.0 \cdot \mathbb{I}(\text{failure} = 1)
+$$
+
 Normalized monotonically via hyperbolic tangent:
-$$R_{\text{norm}} = \tanh\left(\frac{R_{\text{raw}}}{8.0}\right) \in [0.0, 1.0)$$
+
+$$
+R_{\text{norm}} = \tanh\left(\frac{R_{\text{raw}}}{8.0}\right) \in [0.0, 1.0)
+$$
+
 The exponential corruption rate $k$ is mapped within bounded realistic limits ($k_{\min}=0.012, k_{\max}=0.062$):
-$$k = k_{\min} + (k_{\max} - k_{\min}) \cdot R_{\text{norm}}$$
+
+$$
+k = k_{\min} + (k_{\max} - k_{\min}) \cdot R_{\text{norm}}
+$$
 
 ### 3. Recovery Time ($t_{\text{rec}}$)
 Recovery duration models the time needed to pull essential data over the local interconnect at an assumed sustained network transfer rate ($100\text{ MB/s}$):
-$$t_{\text{rec}} = t_{\min} + (t_{\max} - t_{\min}) \cdot \frac{\text{EffCapacity} - \text{Cap}_{\min}}{\text{Cap}_{\max} - \text{Cap}_{\min}} \in [1.6, 4.8]\text{ min}$$
+
+$$
+t_{\text{rec}} = t_{\min} + (t_{\max} - t_{\min}) \cdot \frac{\text{EffCapacity} - \text{Cap}_{\min}}{\text{Cap}_{\max} - \text{Cap}_{\min}} \in [1.6, 4.8]\text{ min}
+$$
 
 ### 4. Emergency Recovery Metrics & Formulas
 
 For every algorithm execution, the platform computes comprehensive physical and value recovery metrics under exponential decay and time budget constraints ($T_{\max}$):
 
 1. **Total Data Available**:
-   $$\text{Total Data Available} = \sum_{i \in \text{Nodes}} \text{Data}_i$$
+
+   $$
+   \text{Total Data Available} = \sum_{i \in \text{Nodes}} \text{Data}_i
+   $$
+
    * In **Real Mode (Backblaze)**: $\text{Data}_i = \text{Capacity}_{\text{bytes}, i} \times 0.70$ (formatted automatically in MB, GB, or TB).
    * In **Synthetic Mode**: $\text{Data}_i = V_{0, i}$.
    * Total value available is also tracked: $\text{Total Value Available} = \sum_{i} V_{0, i}$.
 
 2. **Data Recovered**:
    Data recovered by the tour, accounting for continuous degradation during transit and extraction:
-   $$\text{Data Recovered} = \sum_{i \in \text{Visited}} \text{Data}_i \cdot \exp(-k_i \cdot t_{\text{arr}, i})$$
-   $$\text{Value Recovered} = \sum_{i \in \text{Visited}} V_{0, i} \cdot \exp(-k_i \cdot t_{\text{arr}, i})$$
+
+   $$
+   \text{Data Recovered} = \sum_{i \in \text{Visited}} \text{Data}_i \cdot \exp(-k_i \cdot t_{\text{arr}, i})
+   $$
+
+   $$
+   \text{Value Recovered} = \sum_{i \in \text{Visited}} V_{0, i} \cdot \exp(-k_i \cdot t_{\text{arr}, i})
+   $$
 
 3. **Data Lost (Decay vs. Unvisited)**:
-   $$\text{Data Lost} = \text{Total Data Available} - \text{Data Recovered} = \text{Lost}_{\text{decay}} + \text{Lost}_{\text{unvisited}}$$
+
+   $$
+   \text{Data Lost} = \text{Total Data Available} - \text{Data Recovered} = \text{Lost}_{\text{decay}} + \text{Lost}_{\text{unvisited}}
+   $$
+
    * **Lost to Decay** (visited, but corrupted prior to rescue arrival):
-     $$\text{Lost}_{\text{decay}} = \sum_{i \in \text{Visited}} \text{Data}_i \cdot \left(1 - \exp(-k_i \cdot t_{\text{arr}, i})\right)$$
+
+     $$
+     \text{Lost}_{\text{decay}} = \sum_{i \in \text{Visited}} \text{Data}_i \cdot \left(1 - \exp(-k_i \cdot t_{\text{arr}, i})\right)
+     $$
+
    * **Lost Unvisited** (never reached before deadline $T_{\max}$):
-     $$\text{Lost}_{\text{unvisited}} = \sum_{j \notin \text{Visited}} \text{Data}_j$$
+
+     $$
+     \text{Lost}_{\text{unvisited}} = \sum_{j \notin \text{Visited}} \text{Data}_j
+     $$
 
 4. **Recovery Percentage**:
-   $$\text{Recovery Percentage} = \frac{\text{Data Recovered}}{\text{Total Data Available}} \times 100\% \in [0.0, 100.0]$$
+
+   $$
+   \text{Recovery Percentage} = \frac{\text{Data Recovered}}{\text{Total Data Available}} \times 100\% \in [0.0, 100.0]
+   $$
 
 5. **Time Budget Utilization & Conservation**:
-   $$\text{Time Taken} = t_{\text{travel, total}} + t_{\text{recovery, total}} = \sum_{i \in \text{Visited}} \left(\frac{\text{dist}(\text{prev}, i)}{\text{speed}} + t_{\text{rec}, i}\right) \le T_{\max}$$
-   $$\text{Time Remaining} = \max(0, T_{\max} - \text{Time Taken})$$
-   $$\text{Time Utilization} = \frac{\text{Time Taken}}{T_{\max}} \times 100\%$$
-   $$\text{Data Efficiency} = \frac{\text{Data Recovered}}{\max(\text{Time Taken}, 0.001)} \quad [\text{bytes/min or val/min}]$$
+
+   $$
+   \text{Time Taken} = t_{\text{travel, total}} + t_{\text{recovery, total}} = \sum_{i \in \text{Visited}} \left(\frac{\text{dist}(\text{prev}, i)}{\text{speed}} + t_{\text{rec}, i}\right) \le T_{\max}
+   $$
+
+   $$
+   \text{Time Remaining} = \max(0, T_{\max} - \text{Time Taken})
+   $$
+
+   $$
+   \text{Time Utilization} = \frac{\text{Time Taken}}{T_{\max}} \times 100\%
+   $$
+
+   $$
+   \text{Data Efficiency} = \frac{\text{Data Recovered}}{\max(\text{Time Taken}, 0.001)} \quad [\text{bytes/min or val/min}]
+   $$
 
 6. **Per-Node Timeline**:
    Full per-step audit record containing `node_id`, `arrival_time`, `finish_time`, `value_at_arrival`, `bytes_recovered`, and `bytes_lost_to_decay`.
